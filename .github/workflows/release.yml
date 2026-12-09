@@ -82,6 +82,24 @@ jobs:
             throw "Signed update manifest was not generated."
           }
 
+      - name: Package Windows x64 portable zip
+        working-directory: mygo
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $tarPath = "build/windows-amd64/zhky-$version-windows-amd64.tar.gz"
+          $zipPath = Join-Path (Resolve-Path "build/windows-amd64") "zhky-$version-windows-x64.zip"
+          $stageDir = Join-Path $env:RUNNER_TEMP "zhky-$version-windows-x64"
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          New-Item -ItemType Directory -Path $stageDir | Out-Null
+          tar -xzf $tarPath -C $stageDir
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($stageDir, $zipPath)
+          if (-not (Test-Path $zipPath)) {
+            throw "Failed to create portable zip: $zipPath"
+          }
+
       - name: Publish GitHub Release
         shell: pwsh
         env:
@@ -100,6 +118,7 @@ jobs:
           $assets = @()
           $patterns = @(
             "mygo/build/windows-amd64/zhky-setup-*-amd64.exe",
+            "mygo/build/windows-amd64/zhky-*-windows-x64.zip",
             "mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz",
             "mygo/build/windows-amd64/*.patch",
             "mygo/build/windows-amd64/update-windows-amd64.json",
