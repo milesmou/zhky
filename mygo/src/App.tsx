@@ -168,7 +168,7 @@ export default function App() {
     }
     if (row.status === "已完成" || row.status === "成功") {
       try {
-        await api.showNotification("职业健康数据质检中心", `${row.type}已完成`);
+        await api.showNotification("数据质检中心", `${row.type}已完成`);
       } catch (error) {
         await api.logDetails(`发送系统通知失败：${row.type}，${errorText(error)}`);
       }

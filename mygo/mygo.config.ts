@@ -16,12 +16,12 @@ export default defineConfig({
   icon: "resources/icon.png",
 
   updates: {
-    publicKey: "wWTfrMM05eAYtnNjtTbb5D+kK7d8kdUzjEmc84kbx28=",
+    publicKey: "TZ5FTxt0GbYjRF2bJ6Tf0edIgrQOduafllLXCPUrN+I=",
     github: "milesmou/ZHKY",
   },
 
   windows: {
-    displayName: "职业健康数据质检中心",
+    displayName: "数据质检中心",
     installDirName: "ZHKY",
   },
 });

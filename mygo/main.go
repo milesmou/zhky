@@ -45,7 +45,7 @@ func main() {
 		})
 
 		mainWin = mygo.NewWindow(mygo.WindowOptions{
-			Title:           "职业健康数据质检中心",
+			Title:           "数据质检中心",
 			URL:             "/",
 			Width:           1125,
 			Height:          690,
@@ -68,6 +68,6 @@ func main() {
 	})
 
 	if err := mygo.App.Run(); err != nil {
-		log.Fatalf("启动职业健康数据质检中心失败：%v", err)
+		log.Fatalf("启动数据质检中心失败：%v", err)
 	}
 }

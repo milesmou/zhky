@@ -1,4 +1,4 @@
-# 职业健康数据质检中心
+# 数据质检中心
 
 面向职业健康体检数据核查的 Windows 桌面客户端。主工程位于 `mygo`，使用 MyGo（纯 Go + Windows WebView2）、React 19、TypeScript 和 Vite 构建，并集成 MyGo 官方签名更新检测与自动更新能力。
 

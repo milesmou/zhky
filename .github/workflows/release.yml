@@ -1,0 +1,128 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and Release (windows/amd64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}".Trim()
+          } else {
+            $tag = "${{ github.ref_name }}".Trim()
+          }
+          if (-not $tag.StartsWith("v")) {
+            $tag = "v$tag"
+          }
+          $version = $tag.Substring(1)
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw "Invalid release tag: $tag"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Release tag: $tag, version: $version"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: mygo/go.mod
+          cache-dependency-path: mygo/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mygo/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: mygo
+        shell: pwsh
+        run: npm ci
+
+      - name: Run Go tests and vet
+        working-directory: mygo
+        shell: pwsh
+        run: |
+          go test ./...
+          go vet ./...
+
+      - name: Build Windows x64 release and signed updater artifacts
+        working-directory: mygo
+        shell: pwsh
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:MYGO_UPDATER_PRIVATE_KEY)) {
+            throw "MYGO_UPDATER_PRIVATE_KEY secret is not configured."
+          }
+          go tool mygo build -platform windows/amd64 -version "${{ steps.meta.outputs.version }}"
+          if (-not (Test-Path "build/windows-amd64/update-windows-amd64.json")) {
+            throw "Signed update manifest was not generated."
+          }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $manifestPath = "mygo/build/windows-amd64/update-windows-amd64.json"
+          $manifest = Get-Content -Raw -Encoding utf8 $manifestPath | ConvertFrom-Json
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          if ($manifest.notes) {
+            Set-Content -Path $notesFile -Value $manifest.notes -Encoding utf8
+          } else {
+            Set-Content -Path $notesFile -Value "Release $tag (Windows x64)" -Encoding utf8
+          }
+
+          $assets = @()
+          $patterns = @(
+            "mygo/build/windows-amd64/ZHKY.exe",
+            "mygo/build/windows-amd64/zhky-setup-*-amd64.exe",
+            "mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz",
+            "mygo/build/windows-amd64/*.patch",
+            "mygo/build/windows-amd64/update-windows-amd64.json",
+            "mygo/build/windows-amd64/install.ps1",
+            "mygo/build/SHA256SUMS"
+          )
+          foreach ($pattern in $patterns) {
+            $matched = Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue
+            foreach ($item in $matched) {
+              $assets += $item.FullName
+            }
+          }
+          if ($assets.Count -eq 0) {
+            throw "No release artifacts found."
+          }
+          Write-Host "Uploading assets:"
+          $assets | ForEach-Object { Write-Host "  - $_" }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            gh release edit $tag --title $tag --notes-file $notesFile --draft=false
+          } else {
+            gh release create $tag @assets --title $tag --notes-file $notesFile --latest
+          }
