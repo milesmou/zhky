@@ -99,7 +99,6 @@ jobs:
 
           $assets = @()
           $patterns = @(
-            "mygo/build/windows-amd64/ZHKY.exe",
             "mygo/build/windows-amd64/zhky-setup-*-amd64.exe",
             "mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz",
             "mygo/build/windows-amd64/*.patch",
