@@ -1,0 +1,13 @@
+LocalCache/
+Log.txt
+*.log
+
+# MyGo
+mygo/node_modules/
+mygo/dist/
+mygo/build/
+
+# Editors
+.vs/
+.idea/
+*.user

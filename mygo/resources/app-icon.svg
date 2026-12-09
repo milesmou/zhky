@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="background" x1="132" y1="92" x2="892" y2="944" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#175247"/>
+      <stop offset="0.56" stop-color="#0D342E"/>
+      <stop offset="1" stop-color="#071D1A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(248 190) rotate(43) scale(610)">
+      <stop stop-color="#27C5A7" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#27C5A7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cross" x1="354" y1="270" x2="675" y2="754" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DDF7EE"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="48" y="48" width="928" height="928" rx="218" fill="url(#background)"/>
+  <rect x="48" y="48" width="928" height="928" rx="218" fill="url(#glow)"/>
+  <rect x="57" y="57" width="910" height="910" rx="209" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="4"/>
+
+  <rect x="411" y="252" width="202" height="520" rx="76" fill="url(#cross)"/>
+  <rect x="252" y="411" width="520" height="202" rx="76" fill="url(#cross)"/>
+
+  <path d="M360 520L472 632L666 438" stroke="#0A2B25" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

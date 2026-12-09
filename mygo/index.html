@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>职业健康数据质检中心</title>
+    <style>
+      /* Match the WebView background and --canvas before styles.css loads. */
+      html {
+        background: #e6ede9;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      #load-error {
+        position: fixed;
+        inset: 0;
+        padding: 24px;
+      }
+    </style>
+    <script>
+      window.addEventListener("error", (event) => {
+        const target = event.target;
+        if (target !== window && !(target instanceof HTMLScriptElement && target.type === "module")) {
+          return;
+        }
+        if (!document.getElementById("root")?.hasChildNodes()) {
+          document.getElementById("load-error").hidden = false;
+        }
+      }, true);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="load-error" hidden>
+      <p role="alert">启动失败，请重试。</p>
+      <button class="btn btn-secondary" type="button" onclick="window.location.reload()">重试</button>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
