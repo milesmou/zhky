@@ -52,7 +52,7 @@ func main() {
 			MinWidth:        885,
 			MinHeight:       540,
 			Hidden:          true,
-			BackgroundColor: "#E6EDE9",
+			BackgroundColor: "#E9EEF0",
 		})
 
 		mainWin.Page().OnContextMenu(func(e *mygo.ContextMenuEvent) {

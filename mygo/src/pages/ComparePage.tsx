@@ -344,11 +344,11 @@ export default function ComparePage() {
       </section>
 
       <div className="stat-grid five">
-        <StatCard label="本地人数" value={stats.local} accent="#16302D" glyph="▦" />
-        <StatCard label="已上传一致" value={stats.consistent} accent="#15966B" glyph="✓" />
-        <StatCard label="未上传" value={stats.notUploaded} accent="#D78A1F" glyph="↑" />
+        <StatCard label="本地人数" value={stats.local} accent="#1A2B33" glyph="▦" />
+        <StatCard label="已上传一致" value={stats.consistent} accent="#18946B" glyph="✓" />
+        <StatCard label="未上传" value={stats.notUploaded} accent="#CE841C" glyph="↑" />
         <StatCard label="数据不一致" value={stats.different} accent="#2F73B8" glyph="≠" />
-        <StatCard label="查询失败" value={stats.failed} accent="#D05252" glyph="×" />
+        <StatCard label="查询失败" value={stats.failed} accent="#C94D4D" glyph="×" />
       </div>
 
       <section className="card table-card">

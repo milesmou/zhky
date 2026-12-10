@@ -300,12 +300,17 @@ export default function App() {
                 fill="none"
                 aria-hidden="true"
               >
-                <rect x="9.4" y="3.6" width="5.2" height="16.8" rx="2.1" fill="#f4fffb" />
-                <rect x="3.6" y="9.4" width="16.8" height="5.2" rx="2.1" fill="#f4fffb" />
+                <rect x="6.6" y="3.2" width="11.2" height="14" rx="2.3" fill="#ffffff" fillOpacity="0.32" />
+                <rect x="4.6" y="5" width="11.6" height="14.4" rx="2.4" fill="#f7fcfd" />
+                <rect x="6.9" y="7.8" width="4.4" height="1.5" rx="0.75" fill="#0e8a99" />
+                <rect x="6.9" y="10.8" width="6.8" height="1.35" rx="0.68" fill="#b4d3d9" />
+                <rect x="6.9" y="13.4" width="5.2" height="1.35" rx="0.68" fill="#c7dfe3" />
+                <circle cx="16.4" cy="16.4" r="4.6" fill="#0f1f2b" />
+                <circle cx="16.4" cy="16.4" r="3.6" fill="#14b8c4" />
                 <path
-                  d="m7.4 12.2 3.1 3.1 6.1-6.1"
-                  stroke="#0b2f29"
-                  strokeWidth="2.25"
+                  d="m14.7 16.5 1.2 1.2 2.3-2.4"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />

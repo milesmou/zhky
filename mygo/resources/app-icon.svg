@@ -1,26 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
   <defs>
-    <linearGradient id="background" x1="132" y1="92" x2="892" y2="944" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#175247"/>
-      <stop offset="0.56" stop-color="#0D342E"/>
-      <stop offset="1" stop-color="#071D1A"/>
+    <linearGradient id="background" x1="120" y1="80" x2="900" y2="940" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#213847"/>
+      <stop offset="0.55" stop-color="#14232E"/>
+      <stop offset="1" stop-color="#0B141B"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(248 190) rotate(43) scale(610)">
-      <stop stop-color="#27C5A7" stop-opacity="0.34"/>
-      <stop offset="1" stop-color="#27C5A7" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(260 180) rotate(40) scale(620)">
+      <stop stop-color="#2DD4BF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="cross" x1="354" y1="270" x2="675" y2="754" gradientUnits="userSpaceOnUse">
+    <linearGradient id="document" x1="250" y1="210" x2="720" y2="790" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#DDF7EE"/>
+      <stop offset="1" stop-color="#E0F2F4"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="520" y1="490" x2="800" y2="810" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14B8C4"/>
+      <stop offset="1" stop-color="#0A7684"/>
     </linearGradient>
   </defs>
 
-  <rect x="48" y="48" width="928" height="928" rx="218" fill="url(#background)"/>
-  <rect x="48" y="48" width="928" height="928" rx="218" fill="url(#glow)"/>
-  <rect x="57" y="57" width="910" height="910" rx="209" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="4"/>
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="url(#background)"/>
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="url(#glow)"/>
+  <rect x="58" y="58" width="908" height="908" rx="210" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="5"/>
 
-  <rect x="411" y="252" width="202" height="520" rx="76" fill="url(#cross)"/>
-  <rect x="252" y="411" width="520" height="202" rx="76" fill="url(#cross)"/>
+  <rect x="296" y="196" width="436" height="544" rx="78" fill="#89C4CC" fill-opacity="0.26"/>
+  <rect x="236" y="248" width="448" height="548" rx="78" fill="url(#document)"/>
 
-  <path d="M360 520L472 632L666 438" stroke="#0A2B25" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="316" y="346" width="160" height="44" rx="22" fill="#0E8A99"/>
+  <rect x="316" y="438" width="280" height="36" rx="18" fill="#BBD7DC"/>
+  <rect x="316" y="514" width="210" height="36" rx="18" fill="#CFE3E7"/>
+
+  <circle cx="670" cy="662" r="164" fill="url(#badge)" stroke="#14232E" stroke-width="26"/>
+  <path d="M594 664L648 718L752 606" stroke="#FFFFFF" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

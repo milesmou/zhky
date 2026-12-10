@@ -504,9 +504,9 @@ export default function QualityPage() {
 
       <div className="stat-grid">
         <StatCard label="检查人数" value={loaded} accent="#2F73B8" glyph="♟" />
-        <StatCard label="已通过" value={passed} accent="#15966B" glyph="✓" />
-        <StatCard label="发现异常" value={issues.length} accent="#D78A1F" glyph="!" />
-        <StatCard label="请求失败" value={failures} accent="#D05252" glyph="×" />
+        <StatCard label="已通过" value={passed} accent="#18946B" glyph="✓" />
+        <StatCard label="发现异常" value={issues.length} accent="#CE841C" glyph="!" />
+        <StatCard label="请求失败" value={failures} accent="#C94D4D" glyph="×" />
       </div>
 
       <section className="card task-card">

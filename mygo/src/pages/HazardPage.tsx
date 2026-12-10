@@ -215,10 +215,10 @@ export default function HazardPage() {
       </section>
 
       <div className="stat-grid">
-        <StatCard label="导入人数" value={rows.length} accent="#16302D" glyph="▦" />
+        <StatCard label="导入人数" value={rows.length} accent="#1A2B33" glyph="▦" />
         <StatCard label="已核对" value={results.length} accent="#2F73B8" glyph="◎" />
-        <StatCard label="核对通过" value={passed} accent="#15966B" glyph="✓" />
-        <StatCard label="缺少危害" value={missing} accent="#D78A1F" glyph="!" />
+        <StatCard label="核对通过" value={passed} accent="#18946B" glyph="✓" />
+        <StatCard label="缺少危害" value={missing} accent="#CE841C" glyph="!" />
       </div>
 
       <section className="card table-card">
