@@ -1,4 +1,4 @@
-name: Release Windows x64
+name: Release
 
 on:
   push:
@@ -16,8 +16,8 @@ permissions:
 
 jobs:
   release:
-    name: Build and Release (windows/amd64)
-    runs-on: windows-latest
+    name: Build and Release (Windows x64 & macOS arm64)
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -25,23 +25,29 @@ jobs:
 
       - name: Resolve release tag and version
         id: meta
-        shell: pwsh
+        shell: bash
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "${{ inputs.tag }}".Trim()
-          } else {
-            $tag = "${{ github.ref_name }}".Trim()
-          }
-          if (-not $tag.StartsWith("v")) {
-            $tag = "v$tag"
-          }
-          $version = $tag.Substring(1)
-          if ([string]::IsNullOrWhiteSpace($version)) {
-            throw "Invalid release tag: $tag"
-          }
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Release tag: $tag, version: $version"
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          TAG="$(printf '%s' "$TAG" | xargs)"
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v$TAG" ;;
+          esac
+          VERSION="${TAG#v}"
+          if [ -z "$VERSION" ]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG, version: $VERSION"
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -56,91 +62,109 @@ jobs:
           cache: npm
           cache-dependency-path: mygo/package-lock.json
 
+      - name: Install rcodesign
+        shell: bash
+        env:
+          RCODESIGN_VERSION: "0.29.0"
+        run: |
+          set -euo pipefail
+          ARCHIVE="apple-codesign-${RCODESIGN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          URL="https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/${RCODESIGN_VERSION}/${ARCHIVE}"
+          curl -fsSL "$URL" -o "${RUNNER_TEMP}/${ARCHIVE}"
+          tar -xzf "${RUNNER_TEMP}/${ARCHIVE}" -C "${RUNNER_TEMP}"
+          sudo install -m 0755 "${RUNNER_TEMP}/apple-codesign-${RCODESIGN_VERSION}-x86_64-unknown-linux-musl/rcodesign" /usr/local/bin/rcodesign
+          rcodesign --version
+
       - name: Install frontend dependencies
         working-directory: mygo
-        shell: pwsh
+        shell: bash
         run: npm ci
 
       - name: Run Go tests and vet
         working-directory: mygo
-        shell: pwsh
+        shell: bash
         run: |
+          set -euo pipefail
           go test ./...
           go vet ./...
 
-      - name: Build Windows x64 release and signed updater artifacts
+      - name: Build Windows x64 and macOS arm64 releases with signed updater artifacts
         working-directory: mygo
-        shell: pwsh
+        shell: bash
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          MYGO_MACOS_SIGN_COMMAND: "rcodesign sign %1"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:MYGO_UPDATER_PRIVATE_KEY)) {
-            throw "MYGO_UPDATER_PRIVATE_KEY secret is not configured."
-          }
-          go tool mygo build -platform windows/amd64 -version "${{ steps.meta.outputs.version }}"
-          if (-not (Test-Path "build/windows-amd64/update-windows-amd64.json")) {
-            throw "Signed update manifest was not generated."
-          }
+          set -euo pipefail
+          if [ -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]; then
+            echo "MYGO_UPDATER_PRIVATE_KEY secret is not configured." >&2
+            exit 1
+          fi
+          go tool mygo build \
+            -platform windows/amd64,darwin/arm64 \
+            -skip-installer \
+            -version "${{ steps.meta.outputs.version }}"
 
-      - name: Package Windows x64 portable zip
-        working-directory: mygo
-        shell: pwsh
-        run: |
-          $version = "${{ steps.meta.outputs.version }}"
-          $tarPath = "build/windows-amd64/zhky-$version-windows-amd64.tar.gz"
-          $zipPath = Join-Path (Resolve-Path "build/windows-amd64") "zhky-$version-windows-x64.zip"
-          $stageDir = Join-Path $env:RUNNER_TEMP "zhky-$version-windows-x64"
-          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
-          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
-          New-Item -ItemType Directory -Path $stageDir | Out-Null
-          tar -xzf $tarPath -C $stageDir
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [System.IO.Compression.ZipFile]::CreateFromDirectory($stageDir, $zipPath)
-          if (-not (Test-Path $zipPath)) {
-            throw "Failed to create portable zip: $zipPath"
-          }
+          for manifest in \
+            build/windows-amd64/update-windows-amd64.json \
+            build/darwin-arm64/update-darwin-arm64.json
+          do
+            if [ ! -f "$manifest" ]; then
+              echo "Signed update manifest was not generated: $manifest" >&2
+              exit 1
+            fi
+          done
 
       - name: Publish GitHub Release
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $manifestPath = "mygo/build/windows-amd64/update-windows-amd64.json"
-          $manifest = Get-Content -Raw -Encoding utf8 $manifestPath | ConvertFrom-Json
-          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
-          if ($manifest.notes) {
-            Set-Content -Path $notesFile -Value $manifest.notes -Encoding utf8
-          } else {
-            Set-Content -Path $notesFile -Value "Release $tag (Windows x64)" -Encoding utf8
-          }
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          MANIFEST_PATH="mygo/build/windows-amd64/update-windows-amd64.json"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
 
-          $assets = @()
-          $patterns = @(
-            "mygo/build/windows-amd64/zhky-setup-*-amd64.exe",
-            "mygo/build/windows-amd64/zhky-*-windows-x64.zip",
-            "mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz",
-            "mygo/build/windows-amd64/*.patch",
-            "mygo/build/windows-amd64/update-windows-amd64.json",
-            "mygo/build/windows-amd64/install.ps1",
-            "mygo/build/SHA256SUMS"
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const notes = (manifest.notes || "").trim() || `Release ${process.argv[2]}`;
+            const macTip = [
+              "",
+              "---",
+              "**macOS 安装提示**：macOS 版本采用 `rcodesign` 临时签名（Ad-hoc）。首次从浏览器下载并拖入「应用程序」后，如提示“无法验证开发者”或“已损坏”，请在终端执行一次：",
+              "```sh",
+              "xattr -cr /Applications/ZHKY.app",
+              "```",
+            ].join("\n");
+            fs.writeFileSync(process.argv[3], notes + "\n" + macTip + "\n", "utf8");
+          ' "$MANIFEST_PATH" "$TAG" "$NOTES_FILE"
+
+          shopt -s nullglob
+          ASSETS=(
+            mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz
+            mygo/build/windows-amd64/*.delta
+            mygo/build/windows-amd64/*.patch
+            mygo/build/windows-amd64/update-windows-amd64.json
+            mygo/build/windows-amd64/install.ps1
+            mygo/build/darwin-arm64/zhky-*-darwin-arm64.tar.gz
+            mygo/build/darwin-arm64/*.delta
+            mygo/build/darwin-arm64/*.patch
+            mygo/build/darwin-arm64/update-darwin-arm64.json
+            mygo/build/darwin-arm64/install.sh
+            mygo/build/SHA256SUMS
           )
-          foreach ($pattern in $patterns) {
-            $matched = Get-ChildItem -Path $pattern -File -ErrorAction SilentlyContinue
-            foreach ($item in $matched) {
-              $assets += $item.FullName
-            }
-          }
-          if ($assets.Count -eq 0) {
-            throw "No release artifacts found."
-          }
-          Write-Host "Uploading assets:"
-          $assets | ForEach-Object { Write-Host "  - $_" }
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No release artifacts found." >&2
+            exit 1
+          fi
+          echo "Uploading assets:"
+          printf '  - %s\n' "${ASSETS[@]}"
 
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @assets --clobber
-            gh release edit $tag --title $tag --notes-file $notesFile --draft=false
-          } else {
-            gh release create $tag @assets --title $tag --notes-file $notesFile --latest
-          }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES_FILE" --draft=false
+          else
+            gh release create "$TAG" "${ASSETS[@]}" --title "$TAG" --notes-file "$NOTES_FILE" --latest
+          fi

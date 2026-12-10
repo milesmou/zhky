@@ -21,11 +21,15 @@ var (
 	logMu           sync.Mutex
 )
 
-// DataDir returns %LOCALAPPDATA%\ZHKY and ensures it exists.
+// DataDir returns the per-user application data directory and ensures it exists.
 func DataDir() string {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
-		base = "."
+		if configDir, err := os.UserConfigDir(); err == nil && configDir != "" {
+			base = configDir
+		} else {
+			base = "."
+		}
 	}
 	dir := filepath.Join(base, "ZHKY")
 	_ = os.MkdirAll(dir, 0o755)

@@ -24,4 +24,10 @@ export default defineConfig({
     displayName: "数据质检中心",
     installDirName: "ZHKY",
   },
+
+  macos: process.env.MYGO_MACOS_SIGN_COMMAND
+    ? {
+        signCommand: process.env.MYGO_MACOS_SIGN_COMMAND,
+      }
+    : undefined,
 });
