@@ -210,12 +210,7 @@ export default function SettingsPage() {
 
         <section className="card">
           <div className="update-header">
-            <div>
-              <h2 className="card-title">软件更新</h2>
-              <p className="card-hint">
-                使用 MyGo 官方签名更新服务，检查与下载依次尝试 gh-proxy.com、ghproxy.net 与 GitHub 直连（单线路响应头超时 3 秒）。
-              </p>
-            </div>
+            <h2 className="card-title">软件更新</h2>
             <button
               type="button"
               className="btn btn-secondary update-check-btn"

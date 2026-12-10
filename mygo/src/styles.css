@@ -958,9 +958,14 @@ input[type="search"].input {
 
 .update-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-bottom: 12px;
+}
+
+.update-header .card-title {
+  margin-bottom: 0;
 }
 
 .update-check-btn {
