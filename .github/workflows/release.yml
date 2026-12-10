@@ -142,7 +142,7 @@ jobs:
           ' "$MANIFEST_PATH" "$TAG" "$NOTES_FILE"
 
           shopt -s nullglob
-          ASSETS=(
+          CANDIDATES=(
             mygo/build/windows-amd64/zhky-*-windows-amd64.tar.gz
             mygo/build/windows-amd64/*.delta
             mygo/build/windows-amd64/*.patch
@@ -155,6 +155,12 @@ jobs:
             mygo/build/darwin-arm64/install.sh
             mygo/build/SHA256SUMS
           )
+          ASSETS=()
+          for f in "${CANDIDATES[@]}"; do
+            if [ -f "$f" ]; then
+              ASSETS+=("$f")
+            fi
+          done
           if [ "${#ASSETS[@]}" -eq 0 ]; then
             echo "No release artifacts found." >&2
             exit 1
