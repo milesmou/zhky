@@ -10,7 +10,7 @@ import {
 } from "../utils";
 
 export default function FlowCardPage({ active }: { active: boolean }) {
-  const { settings, password, setUser, recordHistory, toast, notify, navigate } = useApp();
+  const { settings, password, setUser, recordHistory, toast, notify, openSettings } = useApp();
   const [filePath, setFilePath] = useState("");
   const [fileName, setFileName] = useState("尚未选择 JSON 文件");
   const [fileMeta, setFileMeta] = useState("请选择流转卡导出的 .json 文件");
@@ -106,7 +106,7 @@ export default function FlowCardPage({ active }: { active: boolean }) {
     if (running || !filePath) return;
     if (!settings.username.trim() || !password) {
       notify("请先在系统设置中配置登录账号和密码。", "warning");
-      navigate("settings");
+      openSettings();
       return;
     }
 

@@ -39,7 +39,7 @@ const EMPTY_STATS: CompareStats = {
 };
 
 export default function ComparePage() {
-  const { settings, password, setUser, recordHistory, toast, notify, navigate } = useApp();
+  const { settings, password, setUser, recordHistory, toast, notify, openSettings } = useApp();
   const [filePath, setFilePath] = useState("");
   const [fileName, setFileName] = useState("尚未选择本地 JSON 文件");
   const [fileMeta, setFileMeta] = useState("请选择本地流转卡导出的 .json 文件");
@@ -84,7 +84,7 @@ export default function ComparePage() {
     if (running || !filePath) return;
     if (!settings.username.trim() || !password) {
       notify("请先在系统设置中配置登录账号和密码。", "warning");
-      navigate("settings");
+      openSettings();
       return;
     }
 
@@ -344,11 +344,11 @@ export default function ComparePage() {
       </section>
 
       <div className="stat-grid five">
-        <StatCard label="本地人数" value={stats.local} accent="#1A2B33" glyph="▦" />
-        <StatCard label="已上传一致" value={stats.consistent} accent="#18946B" glyph="✓" />
-        <StatCard label="未上传" value={stats.notUploaded} accent="#CE841C" glyph="↑" />
-        <StatCard label="数据不一致" value={stats.different} accent="#2F73B8" glyph="≠" />
-        <StatCard label="查询失败" value={stats.failed} accent="#C94D4D" glyph="×" />
+        <StatCard label="本地人数" value={stats.local} accent="var(--ink)" glyph="▦" />
+        <StatCard label="已上传一致" value={stats.consistent} accent="var(--success)" glyph="✓" />
+        <StatCard label="未上传" value={stats.notUploaded} accent="var(--warning)" glyph="↑" />
+        <StatCard label="数据不一致" value={stats.different} accent="var(--blue)" glyph="≠" />
+        <StatCard label="查询失败" value={stats.failed} accent="var(--danger)" glyph="×" />
       </div>
 
       <section className="card table-card">

@@ -6,8 +6,7 @@ export type PageId =
   | "hazard"
   | "flowcard"
   | "compare"
-  | "history"
-  | "settings";
+  | "history";
 
 export type ModalKind = "info" | "warning" | "success" | "question";
 
@@ -26,7 +25,7 @@ export interface AppContextValue {
   toast: (message: string) => void;
   notify: (message: string, kind?: ModalKind) => void;
   confirm: (message: string, kind?: ModalKind) => Promise<boolean>;
-  navigate: (page: PageId) => void;
+  openSettings: () => void;
   activePage: PageId;
   pageActionsHost: HTMLDivElement | null;
 }

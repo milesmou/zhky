@@ -14,7 +14,7 @@ import {
 } from "../utils";
 
 export default function HazardPage() {
-  const { settings, password, setUser, recordHistory, toast, notify, navigate } = useApp();
+  const { settings, password, setUser, recordHistory, toast, notify, openSettings } = useApp();
   const [filePath, setFilePath] = useState("");
   const [fileName, setFileName] = useState("尚未选择 Excel 文件");
   const [fileMeta, setFileMeta] = useState("支持 .xlsx 文件");
@@ -50,7 +50,7 @@ export default function HazardPage() {
     if (running || rows.length === 0) return;
     if (!settings.username.trim() || !password) {
       notify("请先在系统设置中配置登录账号和密码。", "warning");
-      navigate("settings");
+      openSettings();
       return;
     }
 
@@ -215,10 +215,10 @@ export default function HazardPage() {
       </section>
 
       <div className="stat-grid">
-        <StatCard label="导入人数" value={rows.length} accent="#1A2B33" glyph="▦" />
-        <StatCard label="已核对" value={results.length} accent="#2F73B8" glyph="◎" />
-        <StatCard label="核对通过" value={passed} accent="#18946B" glyph="✓" />
-        <StatCard label="缺少危害" value={missing} accent="#CE841C" glyph="!" />
+        <StatCard label="导入人数" value={rows.length} accent="var(--ink)" glyph="▦" />
+        <StatCard label="已核对" value={results.length} accent="var(--blue)" glyph="◎" />
+        <StatCard label="核对通过" value={passed} accent="var(--success)" glyph="✓" />
+        <StatCard label="缺少危害" value={missing} accent="var(--warning)" glyph="!" />
       </div>
 
       <section className="card table-card">

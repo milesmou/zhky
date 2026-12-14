@@ -40,7 +40,14 @@ function bytesToBase64(bytes: number[]): string {
   return btoa(binary);
 }
 
+export type ThemeMode = "system" | "light" | "dark";
+
 export const api = {
+  getTheme: async (): Promise<ThemeMode> => {
+    const mode = await Backend.getTheme();
+    return mode === "light" || mode === "dark" ? mode : "system";
+  },
+  setTheme: (mode: ThemeMode) => Backend.setTheme(mode),
   getSettings: (): Promise<Settings> => Backend.getSettings(),
   saveSettings: (settings: Settings) => Backend.saveSettings(settings),
   getPassword: () => Backend.getPassword(),

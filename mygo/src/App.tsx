@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText } from "./api";
+import { api, errorText, type UpdaterStatus } from "./api";
 import { AppContext, type ModalKind, type PageId } from "./appContext";
 import { initialOf } from "./utils";
 import type { LoginInfo, Settings, TaskHistoryRow } from "./types";
@@ -9,6 +9,15 @@ import FlowCardPage from "./pages/FlowCardPage";
 import ComparePage from "./pages/ComparePage";
 import HistoryPage from "./pages/HistoryPage";
 import SettingsPage from "./pages/SettingsPage";
+
+const INITIAL_UPDATER: UpdaterStatus = {
+  currentVersion: "",
+  enabled: false,
+  automaticChecks: true,
+  automaticDownloads: false,
+  lastCheck: "",
+  availableVersion: "",
+};
 
 const DEFAULT_SETTINGS: Settings = {
   endpoint: "http://zhkytjzx.cn:2765/api",
@@ -23,7 +32,6 @@ const PAGE_TITLES: Record<PageId, string> = {
   flowcard: "流转卡数据导入",
   compare: "本地与云端对比",
   history: "历史任务",
-  settings: "系统设置",
 };
 
 const PAGE_SUBTITLES: Record<PageId, string> = {
@@ -32,7 +40,6 @@ const PAGE_SUBTITLES: Record<PageId, string> = {
   flowcard: "上传流转卡数据并查看最近导入记录",
   compare: "逐项定位本地数据与云端档案差异",
   history: "查看最近执行的任务及处理结果",
-  settings: "管理服务连接、登录账号、医生信息与软件更新",
 };
 
 const NAV_GROUPS: { label: string; items: { page: PageId; label: string }[] }[] = [
@@ -49,12 +56,11 @@ const NAV_GROUPS: { label: string; items: { page: PageId; label: string }[] }[] 
     label: "管理",
     items: [
       { page: "history", label: "历史任务" },
-      { page: "settings", label: "系统设置" },
     ],
   },
 ];
 
-function NavIcon({ page }: { page: PageId }) {
+function NavIcon({ page }: { page: PageId | "settings" }) {
   const common = {
     viewBox: "0 0 24 24",
     fill: "none",
@@ -108,9 +114,8 @@ function NavIcon({ page }: { page: PageId }) {
     case "settings":
       return (
         <svg {...common}>
-          <path d="M4 7h7M15 7h5M4 17h5M13 17h7" />
-          <circle cx="13" cy="7" r="2" />
-          <circle cx="11" cy="17" r="2" />
+          <path d="M10 2h4l.7 2.7 2.2 1.3 2.7-.8 2 3.5-2 2v2.6l2 2-2 3.5-2.7-.8-2.2 1.3L14 22h-4l-.7-2.7L7.1 18l-2.7.8-2-3.5 2-2v-2.6l-2-2 2-3.5 2.7.8 2.2-1.3Z" />
+          <circle cx="12" cy="12" r="3.4" />
         </svg>
       );
   }
@@ -129,12 +134,45 @@ export default function App() {
   const [user, setUser] = useState<LoginInfo | null>(null);
   const [serviceStatus, setServiceStatus] = useState("服务配置就绪");
   const [history, setHistory] = useState<TaskHistoryRow[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsTrigger = useRef<HTMLElement | null>(null);
+  const openSettings = () => {
+    settingsTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSettingsOpen(true);
+  };
+
+  useEffect(() => {
+    if (!settingsOpen) {
+      settingsTrigger.current?.focus();
+      settingsTrigger.current = null;
+    }
+  }, [settingsOpen]);
+
   const [activePage, setActivePage] = useState<PageId>("quality");
   const [pageActionsHost, setPageActionsHost] = useState<HTMLDivElement | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toastMessage, setToastMessage] = useState("");
   const historyRef = useRef<TaskHistoryRow[]>([]);
   const toastTimer = useRef<number | null>(null);
+
+  const [updater, setUpdater] = useState<UpdaterStatus>(INITIAL_UPDATER);
+
+  useEffect(() => {
+    let pending = true;
+    const unlisten = api.onUpdaterState((status) => {
+      pending = false;
+      setUpdater(status);
+    });
+    api.getUpdaterStatus()
+      .then((status) => {
+        if (pending) setUpdater(status);
+      })
+      .catch(() => undefined);
+    return () => {
+      pending = false;
+      unlisten();
+    };
+  }, []);
 
   const toast = (message: string) => {
     setToastMessage(message);
@@ -144,6 +182,14 @@ export default function App() {
 
   const notify = (message: string, kind: ModalKind = "info") => {
     setModal({ message, kind });
+  };
+
+  const handleCheckUpdates = async () => {
+    try {
+      await api.checkForUpdates();
+    } catch (error) {
+      notify(`检查更新失败：${errorText(error)}`, "warning");
+    }
   };
 
   const confirm = (message: string, kind: ModalKind = "question") =>
@@ -284,44 +330,42 @@ export default function App() {
     toast,
     notify,
     confirm,
-    navigate: setActivePage,
+    openSettings,
     activePage,
     pageActionsHost,
   };
 
   return (
     <AppContext.Provider value={context}>
-      <div className="app" inert={!settingsReady}>
+      <header className="titlebar">
+        <img src={new URL("../resources/app-icon.svg", import.meta.url).href} alt="" width="18" height="18" draggable={false} />
+        <span className="titlebar-title">{document.title}</span>
+        {updater.availableVersion && (
+          <button
+            type="button"
+            className="titlebar-update"
+            title="查看软件更新"
+            disabled={settingsOpen || !!modal}
+            onClick={handleCheckUpdates}
+          >
+            新版本 v{updater.availableVersion}
+          </button>
+        )}
+        <button
+          type="button"
+          className="titlebar-settings"
+          title="系统设置"
+          aria-label="系统设置"
+          aria-haspopup="dialog"
+          disabled={!settingsReady || settingsOpen || !!modal}
+          onClick={openSettings}
+        >
+          <NavIcon page="settings" />
+        </button>
+      </header>
+      <div className="app" inert={!settingsReady || settingsOpen}>
         <aside className="sidebar">
-          <div className="brand">
-            <div className="brand-mark">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <rect x="6.6" y="3.2" width="11.2" height="14" rx="2.3" fill="#ffffff" fillOpacity="0.32" />
-                <rect x="4.6" y="5" width="11.6" height="14.4" rx="2.4" fill="#f7fcfd" />
-                <rect x="6.9" y="7.8" width="4.4" height="1.5" rx="0.75" fill="#0e8a99" />
-                <rect x="6.9" y="10.8" width="6.8" height="1.35" rx="0.68" fill="#b4d3d9" />
-                <rect x="6.9" y="13.4" width="5.2" height="1.35" rx="0.68" fill="#c7dfe3" />
-                <circle cx="16.4" cy="16.4" r="4.6" fill="#0f1f2b" />
-                <circle cx="16.4" cy="16.4" r="3.6" fill="#14b8c4" />
-                <path
-                  d="m14.7 16.5 1.2 1.2 2.3-2.4"
-                  stroke="#ffffff"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <div className="brand-copy">
-              <div className="brand-title">职业健康质检</div>
-              <div className="brand-subtitle">OCCUPATIONAL HEALTH</div>
-            </div>
-          </div>
-          <nav className="nav">
+          <nav className="nav" aria-label="主导航">
             {NAV_GROUPS.map((group) => (
               <div className="nav-group" key={group.label}>
                 <div className="nav-label">{group.label}</div>
@@ -330,6 +374,7 @@ export default function App() {
                     key={item.page}
                     type="button"
                     className={`nav-button ${activePage === item.page ? "active" : ""}`}
+                    aria-current={activePage === item.page ? "page" : undefined}
                     onClick={() => setActivePage(item.page)}
                   >
                     <span className="nav-icon">
@@ -391,12 +436,19 @@ export default function App() {
             <div hidden={activePage !== "history"}>
               <HistoryPage />
             </div>
-            <div hidden={activePage !== "settings"}>
-              <SettingsPage />
-            </div>
           </main>
         </div>
       </div>
+
+      {settingsOpen && (
+        <SettingsPage
+          updater={updater}
+          setUpdater={setUpdater}
+          onCheckUpdates={handleCheckUpdates}
+          onClose={() => setSettingsOpen(false)}
+          blocked={!!modal}
+        />
+      )}
 
       {toastMessage ? <div className="toast">{toastMessage}</div> : null}
 
@@ -423,7 +475,7 @@ export default function App() {
                   取消
                 </button>
               ) : null}
-              <button type="button" className="btn btn-primary" onClick={() => closeModal(true)}>
+              <button autoFocus type="button" className="btn btn-primary" onClick={() => closeModal(true)}>
                 确定
               </button>
             </div>

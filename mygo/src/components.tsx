@@ -25,7 +25,7 @@ export function StatCard({
       {glyph ? (
         <div
           className="stat-icon"
-          style={accent ? { color: accent, background: `${accent}14` } : undefined}
+          style={{ color: accent }}
         >
           {glyph}
         </div>

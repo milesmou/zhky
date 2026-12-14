@@ -43,7 +43,7 @@ export default function QualityPage() {
     toast,
     notify,
     confirm,
-    navigate,
+    openSettings,
   } = useApp();
 
   const [startDate, setStartDate] = useState(today());
@@ -196,7 +196,7 @@ export default function QualityPage() {
     }
     if (!settings.username.trim() || !settings.doctorId.trim()) {
       notify("请先在系统设置中配置账号并完成登录。", "warning");
-      navigate("settings");
+      openSettings();
       return;
     }
 
@@ -503,10 +503,10 @@ export default function QualityPage() {
       </section>
 
       <div className="stat-grid">
-        <StatCard label="检查人数" value={loaded} accent="#2F73B8" glyph="♟" />
-        <StatCard label="已通过" value={passed} accent="#18946B" glyph="✓" />
-        <StatCard label="发现异常" value={issues.length} accent="#CE841C" glyph="!" />
-        <StatCard label="请求失败" value={failures} accent="#C94D4D" glyph="×" />
+        <StatCard label="检查人数" value={loaded} accent="var(--blue)" glyph="♟" />
+        <StatCard label="已通过" value={passed} accent="var(--success)" glyph="✓" />
+        <StatCard label="发现异常" value={issues.length} accent="var(--warning)" glyph="!" />
+        <StatCard label="请求失败" value={failures} accent="var(--danger)" glyph="×" />
       </div>
 
       <section className="card task-card">

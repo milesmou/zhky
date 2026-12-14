@@ -41,6 +41,18 @@ func (b *Backend) SaveSettings(settings models.Settings) error {
 	return storage.SaveSettings(settings)
 }
 
+func (b *Backend) GetTheme() string {
+	return string(mygo.Theme.Source())
+}
+
+func (b *Backend) SetTheme(mode string) error {
+	if err := storage.SaveTheme(mode); err != nil {
+		return err
+	}
+	mygo.Theme.SetSource(mygo.ThemeSource(mode))
+	return nil
+}
+
 func (b *Backend) GetPassword() string {
 	return storage.LoadPassword()
 }

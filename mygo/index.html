@@ -3,12 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <title>数据质检中心</title>
     <style>
       /* Match the WebView background and --canvas before styles.css loads. */
       html {
-        background: #e9eef0;
+        background: #eaf0ef;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html { background: #181d24; }
       }
 
       body {

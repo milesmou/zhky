@@ -27,7 +27,11 @@ func main() {
 		}
 
 		storage.InitLog()
-		mygo.Theme.SetSource(mygo.ThemeLight)
+		mygo.Theme.SetSource(mygo.ThemeSource(storage.LoadTheme()))
+		background := "#EAF0EF"
+		if mygo.Theme.IsDark() {
+			background = "#181D24"
+		}
 
 		updater.OnChange(func() {
 			_ = UpdaterState.Broadcast(currentUpdaterStatus())
@@ -46,23 +50,22 @@ func main() {
 
 		mainWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:           "数据质检中心",
+			TitleBarStyle:   mygo.TitleBarHidden,
+			TitleBarHeight:  36,
 			URL:             "/",
 			Width:           1125,
 			Height:          690,
 			MinWidth:        885,
 			MinHeight:       540,
 			Hidden:          true,
-			BackgroundColor: "#E9EEF0",
+			BackgroundColor: background,
 		})
 
 		mainWin.Page().OnContextMenu(func(e *mygo.ContextMenuEvent) {
 			e.PreventDefault()
 		})
 
-		applyTitleBarTheme(mainWin.NativeHandle())
-
 		mainWin.OnReadyToShow(func() {
-			applyTitleBarTheme(mainWin.NativeHandle())
 			mainWin.Show()
 		})
 	})
