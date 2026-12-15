@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { useApp } from "../appContext";
-import { CopyCode, DataTable, ProgressBar, SearchBox, StatCard, PageActions } from "../components";
+import { FilePanel, Metrics, StatusTag, useTaskIndicator, CopyCode, DataTable, ProgressBar, SearchBox } from "../components";
 import {
   compareLocalCloud,
   STATUS_ARCHIVE_MISSING,
@@ -56,15 +56,12 @@ export default function ComparePage() {
   const totalRef = useRef(0);
   const cancelledRef = useRef(false);
 
-  const chooseFile = async () => {
+  useTaskIndicator("compare", running);
+  const chooseFile = async (selected: string) => {
     try {
-      const selected = await api.openFileDialog({
-        title: "选择本地流转卡 JSON 文件",
-        filters: [{ name: "JSON 文件", extensions: ["json"] }],
-      });
-      if (!selected) return;
       const meta = await api.getFileMeta(selected);
       setFilePath(selected);
+      setSearchText("");
       setFileName(meta.name);
       setFileMeta(`${formatFileSize(meta.size)} · 选择于 ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`);
       rowsRef.current = [];
@@ -192,6 +189,7 @@ export default function ComparePage() {
           }
         }
 
+        if (cancelledRef.current) throw new CancelledError();
         if (row) {
           rowsRef.current = [...rowsRef.current, row];
           setRows(rowsRef.current);
@@ -207,6 +205,7 @@ export default function ComparePage() {
         await sleep(5);
       }
 
+      if (cancelledRef.current) throw new CancelledError();
       setProgress(100);
       setProgressPercent("100%");
       setProgressDetail(`对比完成，共 ${items.length} 人`);
@@ -289,39 +288,7 @@ export default function ComparePage() {
 
   return (
     <div className="page">
-      <PageActions page="compare">
-        <button type="button" className="btn btn-secondary compact" onClick={exportResults}>
-          导出结果
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary compact"
-          onClick={() =>
-            notify(
-              "本地与云端对比功能说明\n\n" +
-                "1. 选择从站外系统导出的本地流转卡 JSON 数组文件（每个元素包含 regManage 与 arcMainManage）。\n" +
-                "2. 按体检编号逐人查询云端档案，未查询到记录的人员标记为“未上传”。\n" +
-                "3. 云端存在人员但档案主信息为空时标记为“档案缺失”。\n" +
-                "4. 对已上传人员比较姓名、身份证号、手机号、单位部门、体检类型、危害因素及各段病史，列出具体差异。\n" +
-                "5. 检查云端问诊状态，未完成问诊的人员单独标记为“问诊未完成”。\n" +
-                "6. 数据一致的记录不显示、不导出，仅计入“已上传一致”统计。\n\n" +
-                "仅比较业务内容，忽略 id、创建人、时间戳和签名文件编号等服务器生成字段。",
-            )
-          }
-        >
-          关于
-        </button>
-      </PageActions>
-
-      <section className="card file-card">
-        <div className="file-icon blue">⇄</div>
-        <div className="file-info">
-          <div className="file-name">{fileName}</div>
-          <div className="file-meta">{fileMeta}</div>
-        </div>
-        <button type="button" className="btn btn-secondary" disabled={running} onClick={chooseFile}>
-          选择 JSON
-        </button>
+      <FilePanel extension="json" name={fileName} meta={fileMeta} busy={running} onSelect={chooseFile}>
         <button
           type="button"
           className="btn btn-primary"
@@ -330,32 +297,36 @@ export default function ComparePage() {
         >
           开始对比
         </button>
-        <button type="button" className="btn btn-danger" disabled={!running} onClick={cancel}>
-          取消对比
-        </button>
-      </section>
+      </FilePanel>
 
-      <section className="card">
-        <div className="progress-line">
-          <span>{progressDetail}</span>
-          <strong>{progressPercent}</strong>
+      <section className="card overview">
+        <Metrics items={[
+          { label: "本地人数", value: stats.local, tone: "blue" },
+          { label: "已上传一致", value: stats.consistent, tone: "success" },
+          { label: "未上传", value: stats.notUploaded, tone: "warning" },
+          { label: "数据不一致", value: stats.different, tone: "accent-ink" },
+          { label: "查询失败", value: stats.failed, tone: "danger" },
+        ]} />
+        <div className="task-summary">
+          <div className="task-progress">
+            <div className="progress-line">
+              <span title={progressDetail}>{progressDetail}</span>
+              <strong>{progressPercent}</strong>
+            </div>
+            <ProgressBar value={progress} />
+          </div>
+          <button className="btn btn-danger compact" disabled={!running} onClick={cancel}>停止</button>
         </div>
-        <ProgressBar value={progress} />
       </section>
-
-      <div className="stat-grid five">
-        <StatCard label="本地人数" value={stats.local} accent="var(--ink)" glyph="▦" />
-        <StatCard label="已上传一致" value={stats.consistent} accent="var(--success)" glyph="✓" />
-        <StatCard label="未上传" value={stats.notUploaded} accent="var(--warning)" glyph="↑" />
-        <StatCard label="数据不一致" value={stats.different} accent="var(--blue)" glyph="≠" />
-        <StatCard label="查询失败" value={stats.failed} accent="var(--danger)" glyph="×" />
-      </div>
 
       <section className="card table-card">
         <div className="table-header">
           <h2>
-            对比结果 <span className="muted">全部 {stats.local} · 未上传 {stats.notUploaded} · 不一致 {stats.different}</span>
+            对比结果 <span className="muted">显示 {filtered.length} / {rows.length}</span>
           </h2>
+          <button type="button" className="btn btn-secondary compact" onClick={exportResults}>
+            导出全部
+          </button>
           <SearchBox
             value={searchText}
             onChange={setSearchText}
@@ -363,11 +334,12 @@ export default function ComparePage() {
           />
         </div>
         <DataTable
+          minWidth={820}
           rows={filtered}
           rowKey={(row, index) => `${row.regCode}-${index}`}
-          emptyText="暂无需显示的差异记录"
+          emptyText={searchText ? "没有符合条件的记录" : stats.local ? "暂无需显示的差异记录" : "选择 JSON 文件后开始对比"}
           columns={[
-            { title: "状态", width: "90px", render: (row) => row.status },
+            { title: "状态", width: "114px", render: (row) => <StatusTag text={row.status} /> },
             {
               title: "体检编号",
               width: "150px",

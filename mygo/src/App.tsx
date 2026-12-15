@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type UpdaterStatus } from "./api";
 import { AppContext, type ModalKind, type PageId } from "./appContext";
-import { initialOf } from "./utils";
 import type { LoginInfo, Settings, TaskHistoryRow } from "./types";
 import QualityPage from "./pages/QualityPage";
 import HazardPage from "./pages/HazardPage";
@@ -11,6 +10,9 @@ import HistoryPage from "./pages/HistoryPage";
 import SettingsPage from "./pages/SettingsPage";
 
 const INITIAL_UPDATER: UpdaterStatus = {
+  phase: "loading",
+  notes: "",
+  percent: 0,
   currentVersion: "",
   enabled: false,
   automaticChecks: true,
@@ -26,38 +28,12 @@ const DEFAULT_SETTINGS: Settings = {
   doctorName: "",
 };
 
-const PAGE_TITLES: Record<PageId, string> = {
-  quality: "人员档案质检",
-  hazard: "职业危害核对",
-  flowcard: "流转卡数据导入",
-  compare: "本地与云端对比",
-  history: "历史任务",
-};
-
-const PAGE_SUBTITLES: Record<PageId, string> = {
-  quality: "按日期核查人员档案的完整性与一致性",
-  hazard: "比对 Excel 要求与云端危害登记结果",
-  flowcard: "上传流转卡数据并查看最近导入记录",
-  compare: "逐项定位本地数据与云端档案差异",
-  history: "查看最近执行的任务及处理结果",
-};
-
-const NAV_GROUPS: { label: string; items: { page: PageId; label: string }[] }[] = [
-  {
-    label: "工作台",
-    items: [
-      { page: "quality", label: "数据质检" },
-      { page: "hazard", label: "职业危害" },
-      { page: "flowcard", label: "数据导入" },
-      { page: "compare", label: "数据对比" },
-    ],
-  },
-  {
-    label: "管理",
-    items: [
-      { page: "history", label: "历史任务" },
-    ],
-  },
+const NAV_ITEMS: { page: PageId; label: string }[] = [
+  { page: "quality", label: "数据质检" },
+  { page: "hazard", label: "职业危害" },
+  { page: "flowcard", label: "数据导入" },
+  { page: "compare", label: "数据对比" },
+  { page: "history", label: "历史任务" },
 ];
 
 function NavIcon({ page }: { page: PageId | "settings" }) {
@@ -136,7 +112,9 @@ export default function App() {
   const [history, setHistory] = useState<TaskHistoryRow[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsTrigger = useRef<HTMLElement | null>(null);
+  const [settingsTab, setSettingsTab] = useState("账号与连接");
   const openSettings = () => {
+    setSettingsTab("账号与连接");
     settingsTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSettingsOpen(true);
   };
@@ -148,8 +126,8 @@ export default function App() {
     }
   }, [settingsOpen]);
 
+  const [tasks, setTasks] = useState<Partial<Record<PageId, boolean>>>({});
   const [activePage, setActivePage] = useState<PageId>("quality");
-  const [pageActionsHost, setPageActionsHost] = useState<HTMLDivElement | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [toastMessage, setToastMessage] = useState("");
   const historyRef = useRef<TaskHistoryRow[]>([]);
@@ -167,7 +145,9 @@ export default function App() {
       .then((status) => {
         if (pending) setUpdater(status);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (pending) setUpdater((status) => ({ ...status, phase: "unavailable" }));
+      });
     return () => {
       pending = false;
       unlisten();
@@ -182,14 +162,6 @@ export default function App() {
 
   const notify = (message: string, kind: ModalKind = "info") => {
     setModal({ message, kind });
-  };
-
-  const handleCheckUpdates = async () => {
-    try {
-      await api.checkForUpdates();
-    } catch (error) {
-      notify(`检查更新失败：${errorText(error)}`, "warning");
-    }
   };
 
   const confirm = (message: string, kind: ModalKind = "question") =>
@@ -212,9 +184,10 @@ export default function App() {
     } catch (error) {
       await api.logError(`保存历史任务失败：${errorText(error)}`);
     }
-    if (row.status === "已完成" || row.status === "成功") {
+    if (row.status === "已完成" || row.status === "成功" ||
+        (row.type === "流转卡数据导入" && ["失败", "待确认"].includes(row.status))) {
       try {
-        await api.showNotification("数据质检中心", `${row.type}已完成`);
+        await api.showNotification("数据质检中心", `${row.type}${row.status === "待确认" ? "结果待确认，请查看导入记录" : row.status}`);
       } catch (error) {
         await api.logDetails(`发送系统通知失败：${row.type}，${errorText(error)}`);
       }
@@ -295,7 +268,6 @@ export default function App() {
   }, []);
 
   const displayName = settings.doctorName.trim() || user?.userName?.trim() || "未登录";
-  const displayInitial = initialOf(displayName);
   const loginStatusText = serviceStatus.includes("正在")
     ? "校验中…"
     : serviceStatus.includes("失败")
@@ -316,6 +288,7 @@ export default function App() {
           ? "idle"
           : "";
   const context = {
+    setTasks,
     settings,
     setSettings,
     password,
@@ -331,8 +304,6 @@ export default function App() {
     notify,
     confirm,
     openSettings,
-    activePage,
-    pageActionsHost,
   };
 
   return (
@@ -346,11 +317,23 @@ export default function App() {
             className="titlebar-update"
             title="查看软件更新"
             disabled={settingsOpen || !!modal}
-            onClick={handleCheckUpdates}
+            onClick={() => { openSettings(); setSettingsTab("软件更新"); }}
           >
             新版本 v{updater.availableVersion}
           </button>
         )}
+        <button
+          type="button"
+          className="btn btn-secondary compact"
+          disabled={!settingsReady || settingsOpen || !!modal}
+          onClick={() =>
+            api
+              .openHealthRecord()
+              .catch((error) => notify(`无法打开健康档案页面。\n${errorText(error)}`, "warning"))
+          }
+        >
+          健康档案
+        </button>
         <button
           type="button"
           className="titlebar-settings"
@@ -366,60 +349,33 @@ export default function App() {
       <div className="app" inert={!settingsReady || settingsOpen}>
         <aside className="sidebar">
           <nav className="nav" aria-label="主导航">
-            {NAV_GROUPS.map((group) => (
-              <div className="nav-group" key={group.label}>
-                <div className="nav-label">{group.label}</div>
-                {group.items.map((item) => (
-                  <button
-                    key={item.page}
-                    type="button"
-                    className={`nav-button ${activePage === item.page ? "active" : ""}`}
-                    aria-current={activePage === item.page ? "page" : undefined}
-                    onClick={() => setActivePage(item.page)}
-                  >
-                    <span className="nav-icon">
-                      <NavIcon page={item.page} />
-                    </span>
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.page}
+                title={item.label + (tasks[item.page] ? " · 任务进行中" : "")}
+                type="button"
+                className={`nav-button ${activePage === item.page ? "active" : ""}`}
+                aria-current={activePage === item.page ? "page" : undefined}
+                onClick={() => setActivePage(item.page)}
+              >
+                <span className="nav-icon">
+                  <NavIcon page={item.page} />
+                </span>
+                <span className="nav-text">{item.label}</span>
+                {tasks[item.page] && <span className="running-dot" aria-label="任务进行中" />}
+              </button>
             ))}
           </nav>
-          <div className="sidebar-status">
+          <button type="button" className="sidebar-status" title={displayName + " · " + loginStatusText + " · 账号设置"} onClick={openSettings}>
             <span className={`status-dot ${loginStatusTone}`} />
-            <div className="sidebar-status-copy">
-              <span className="sidebar-status-label">登录状态</span>
+            <span className="sidebar-status-copy">
+              <span className="sidebar-status-label">{displayName}</span>
               <span className="sidebar-status-text">{loginStatusText}</span>
-            </div>
-          </div>
+            </span>
+          </button>
         </aside>
 
         <div className="main">
-          <header className="topbar">
-            <div className="topbar-heading">
-              <h1>{PAGE_TITLES[activePage]}</h1>
-              <p>{PAGE_SUBTITLES[activePage]}</p>
-            </div>
-            <div className="topbar-actions" ref={setPageActionsHost} />
-            <div className="topbar-user">
-              <button
-                type="button"
-                className="btn btn-secondary compact"
-                onClick={() =>
-                  api
-                    .openHealthRecord()
-                    .catch((error) => notify(`无法打开健康档案页面。\n${errorText(error)}`, "warning"))
-                }
-              >
-                健康档案
-              </button>
-              <span className="topbar-divider" />
-              <span className="avatar">{displayInitial}</span>
-              <span className="user-name">{displayName}</span>
-            </div>
-          </header>
-
           <main className="pages">
             <div hidden={activePage !== "quality"}>
               <QualityPage />
@@ -442,9 +398,10 @@ export default function App() {
 
       {settingsOpen && (
         <SettingsPage
+          taskRunning={Object.values(tasks).some(Boolean)}
           updater={updater}
           setUpdater={setUpdater}
-          onCheckUpdates={handleCheckUpdates}
+          initialTab={settingsTab}
           onClose={() => setSettingsOpen(false)}
           blocked={!!modal}
         />

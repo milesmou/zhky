@@ -6,6 +6,11 @@ export function formatDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+export function isValidDate(value: string): boolean {
+  return value >= "1000-01-01" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    formatDate(new Date(value + "T00:00:00")) === value;
+}
+
 export function addDays(dateText: string, offset: number): string {
   const [year, month, day] = dateText.split("-").map(Number);
   return formatDate(new Date(year, month - 1, day + offset));
@@ -54,11 +59,6 @@ export function matchesSearch(searchText: string, ...fields: string[]): boolean 
   const search = searchText.trim().toLowerCase();
   if (!search) return true;
   return fields.some((field) => field.toLowerCase().includes(search));
-}
-
-export function initialOf(name: string): string {
-  const trimmed = name.trim();
-  return trimmed ? Array.from(trimmed)[0] : "未";
 }
 
 export function distinctIgnoreCase(values: string[]): string[] {

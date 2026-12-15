@@ -66,6 +66,9 @@ type DialogFilter struct {
 
 // UpdaterStatus represents the current state of the MyGo official updater.
 type UpdaterStatus struct {
+	Phase              string `json:"phase"`
+	Percent            int    `json:"percent"`
+	Notes              string `json:"notes"`
 	CurrentVersion     string `json:"currentVersion"`
 	Enabled            bool   `json:"enabled"`
 	AutomaticChecks    bool   `json:"automaticChecks"`

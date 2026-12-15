@@ -54,6 +54,9 @@ export interface TaskHistoryRow {
 }
 
 export interface UpdaterStatus {
+  phase: string;
+  percent: number;
+  notes: string;
   currentVersion: string;
   enabled: boolean;
   automaticChecks: boolean;
@@ -68,6 +71,7 @@ export interface UpdaterStatus {
 export const Backend = {
   cancelFlowCardImport: bind<[], void>("Backend.CancelFlowCardImport", () => []),
   cancelSignatureRepair: bind<[], void>("Backend.CancelSignatureRepair", () => []),
+  cancelUpdate: bind<[], void>("Backend.CancelUpdate", () => []),
   checkForUpdates: bind<[], void>("Backend.CheckForUpdates", () => []),
   checkSignature: bind<[string, string], string>("Backend.CheckSignature", (regCode: string, signatureFileID: string) => [regCode, signatureFileID]),
   configure: bind<[string], void>("Backend.Configure", (endpoint: string) => [endpoint]),
@@ -85,6 +89,7 @@ export const Backend = {
   getTheme: bind<[], string>("Backend.GetTheme", () => []),
   getUpdaterStatus: bind<[], UpdaterStatus>("Backend.GetUpdaterStatus", () => []),
   importFlowCard: bind<[string], string>("Backend.ImportFlowCard", (path: string) => [path]),
+  installUpdate: bind<[], void>("Backend.InstallUpdate", () => []),
   logError: bind<[string], void>("Backend.LogError", (message: string) => [message]),
   logErrorDetails: bind<[string], void>("Backend.LogErrorDetails", (message: string) => [message]),
   login: bind<[string, string], LoginInfo>("Backend.Login", (username: string, password: string) => [username, password]),
@@ -93,6 +98,7 @@ export const Backend = {
   readBinaryFile: bind<[string], string>("Backend.ReadBinaryFile", (path: string) => [path]),
   readTextFile: bind<[string], string>("Backend.ReadTextFile", (path: string) => [path]),
   repairMissingSignatures: bind<[string, string[], Channel<SignatureRepairProgress>], SignatureRepairResult[]>("Backend.RepairMissingSignatures", (path: string, regCodes: string[], onProgress: Channel<SignatureRepairProgress>) => [path, regCodes, onProgress]),
+  restartForUpdate: bind<[], void>("Backend.RestartForUpdate", () => []),
   saveFileDialog: bind<[string, string, DialogFilter[]], string>("Backend.SaveFileDialog", (title: string, defaultPath: string, filters: DialogFilter[]) => [title, defaultPath, filters]),
   saveHistory: bind<[TaskHistoryRow[]], void>("Backend.SaveHistory", (rows: TaskHistoryRow[]) => [rows]),
   savePassword: bind<[string], void>("Backend.SavePassword", (password: string) => [password]),

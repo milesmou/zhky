@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater"
 
 	"zhky/internal/storage"
 )
@@ -12,11 +11,8 @@ import (
 func main() {
 	mygo.Updater.SetSource(newMirrorUpdateSource("milesmou/ZHKY"))
 
-	mygo.Use(updater.New(updater.Options{
-		Language: "zh-Hans",
-	}))
-
-	mygo.Bind(NewBackend())
+	backend := NewBackend()
+	mygo.Bind(backend)
 
 	var mainWin *mygo.Window
 
@@ -33,9 +29,7 @@ func main() {
 			background = "#181D24"
 		}
 
-		updater.OnChange(func() {
-			_ = UpdaterState.Broadcast(currentUpdaterStatus())
-		})
+		backend.updates.start()
 
 		mygo.App.OnSecondInstance(func(_ []string, _ string) {
 			if mainWin == nil || !mainWin.IsVisible() {

@@ -125,6 +125,9 @@ export const api = {
 
   // MyGo official updater controls
   getUpdaterStatus: () => Backend.getUpdaterStatus(),
+  installUpdate: () => Backend.installUpdate(),
+  cancelUpdate: () => Backend.cancelUpdate(),
+  restartForUpdate: () => Backend.restartForUpdate(),
   checkForUpdates: () => Backend.checkForUpdates(),
   setAutomaticUpdateChecks: (enabled: boolean) => Backend.setAutomaticUpdateChecks(enabled),
   setAutomaticUpdateDownloads: (enabled: boolean) => Backend.setAutomaticUpdateDownloads(enabled),
@@ -138,6 +141,7 @@ export function mapFlowCardRecords(response: Record<string, any>): {
   const rows = Array.isArray(response.data) ? response.data : [];
   return {
     rows: rows.map((row: Record<string, any>) => ({
+      id: String(row.id ?? ""),
       fileName: String(row.importFileName ?? ""),
       importedBy: String(row.createdByName ?? ""),
       importedAt: formatServerTime(Number(row.whenCreated ?? 0)),

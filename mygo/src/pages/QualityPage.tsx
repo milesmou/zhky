@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import DateField from "../DateField";
 import { api, errorText } from "../api";
 import { useApp } from "../appContext";
-import { CopyCode, DataTable, ProgressBar, SearchBox, StatCard, PageActions } from "../components";
+import { Metrics, StatusTag, useTaskIndicator, CopyCode, DataTable, ProgressBar } from "../components";
 import { buildSmokingWorkbook, selectSmokingPeople } from "../excel";
 import { checkMultiReports, checkPerson, formatQualityReport } from "../quality";
 import type {
@@ -12,9 +13,9 @@ import type {
 } from "../types";
 import {
   addDays,
+  isValidDate,
   formatDuration,
   formatNow,
-  matchesSearch,
   sleep,
   today,
 } from "../utils";
@@ -26,10 +27,10 @@ class CancelledError extends Error {}
 const QUICK_DATES: [string, number][] = [
   ["今天", 0],
   ["昨天", -1],
-  ["3天", -2],
-  ["5天", -4],
-  ["7天", -6],
-  ["15天", -14],
+  ["近3天", -2],
+  ["近5天", -4],
+  ["近7天", -6],
+  ["近15天", -14],
 ];
 
 export default function QualityPage() {
@@ -57,13 +58,12 @@ export default function QualityPage() {
   const [progressDetail, setProgressDetail] = useState("尚未运行");
   const [taskDay, setTaskDay] = useState(today());
   const [loaded, setLoaded] = useState(0);
+  useTaskIndicator("quality", taskState !== "idle");
   const [failures, setFailures] = useState(0);
-  const [searchText, setSearchText] = useState("");
 
   const peopleRef = useRef<CachedQualityPerson[]>([]);
   const issuesRef = useRef<ValidationIssue[]>([]);
   const loadedRef = useRef(0);
-  const failuresRef = useRef(0);
   const cancelledRef = useRef(false);
   const repairActiveRef = useRef(false);
   const pauseRef = useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
@@ -186,8 +186,8 @@ export default function QualityPage() {
 
   const start = async () => {
     if (taskState !== "idle") return;
-    if (!startDate || !endDate) {
-      notify("请选择完整的开始日期和结束日期。", "warning");
+    if (!isValidDate(startDate) || !isValidDate(endDate)) {
+      notify("请选择有效的起止日期，或按 YYYY-MM-DD 格式输入。", "warning");
       return;
     }
     if (endDate < startDate || endDate > today()) {
@@ -213,7 +213,6 @@ export default function QualityPage() {
     setIssues([]);
     peopleRef.current = [];
     loadedRef.current = 0;
-    failuresRef.current = 0;
     setLoaded(0);
     setFailures(0);
     setTaskDay(startDate);
@@ -245,8 +244,7 @@ export default function QualityPage() {
           doctorId,
         );
         if (!list.success || !Array.isArray(list.data)) {
-          failuresRef.current += 1;
-          setFailures(failuresRef.current);
+          setFailures((count) => count + 1);
           const message = list.msg?.trim() || "服务未返回有效的列表数据";
           await api.logError(`${day} 获取人员列表返回异常: ${message}`);
           continue;
@@ -267,8 +265,7 @@ export default function QualityPage() {
           try {
             detail = await api.fetchPerson(regCode);
           } catch (error) {
-            failuresRef.current += 1;
-            setFailures(failuresRef.current);
+            setFailures((count) => count + 1);
             await api.logError(`${day} ${regCode} 获取人员详情失败：${errorText(error)}`);
           }
 
@@ -299,8 +296,7 @@ export default function QualityPage() {
               archives.set(result.idNo, group);
             }
           } else if (detail) {
-            failuresRef.current += 1;
-            setFailures(failuresRef.current);
+            setFailures((count) => count + 1);
             await api.logError(`获取人员详情失败: ${regCode} 返回的数据为空`);
           }
 
@@ -323,8 +319,8 @@ export default function QualityPage() {
         setProgressDetail(`已停止，完成 ${loadedRef.current} 人`);
       } else {
         status = "失败";
-        failuresRef.current += 1;
-        setFailures(failuresRef.current);
+        setFailures((count) => count + 1);
+        setProgressDetail("质检任务失败");
         await api.logDetails(`质检任务异常：${errorText(error)}`);
         notify(errorText(error), "warning");
       }
@@ -398,126 +394,73 @@ export default function QualityPage() {
     issues.filter((issue) => issue.regCode && issue.regCode !== "—").map((issue) => issue.regCode),
   ).size;
   const passed = Math.max(0, loaded - affectedCount);
-  const filteredIssues = issues.filter((issue) =>
-    matchesSearch(searchText, issue.regCode, issue.name, issue.description),
+
+  const baseDate = today();
+  const preset = QUICK_DATES.find(([, offset]) =>
+    startDate === addDays(baseDate, offset) && endDate === (offset === -1 ? startDate : baseDate),
   );
 
   return (
     <div className="page">
-      <PageActions page="quality">
-        <button type="button" className="btn btn-secondary compact" onClick={exportIssues}>
-          导出结果
-        </button>
-        <button type="button" className="btn btn-secondary compact" onClick={exportSmoking}>
-          导出抽烟人员
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary compact"
-          onClick={() =>
-            notify(
-              "数据质检功能说明\n\n" +
-                "1. 按选定的问诊时间或登记时间、问诊状态和当前登录账号获取人员档案。\n" +
-                "2. 检查月经史、生育史、婚姻史、烟酒史、既往病史、职业史和放射职业史等信息的完整性与数值合理性。\n" +
-                "3. 核对工龄、接害工龄、入离职日期、防护措施及放射相关必填项。\n" +
-                "4. 对同一人员的多份报告进行月经史、生育史、烟酒史、家族史、过敏史和既往病史一致性检查。\n\n" +
-                "质检结果仅列出发现的异常，可导出为 TXT 报告；抽烟人员可单独导出为 Excel。",
-            )
-          }
-        >
-          关于
-        </button>
-      </PageActions>
-
       <section className="card">
-        <div className="filter-grid quality-filters">
-          <label className="field">
-            <span>开始日期</span>
-            <input
-              className="input"
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>结束日期</span>
-            <input
-              className="input"
-              type="date"
-              value={endDate}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>时间类型</span>
-            <select
-              className="input"
-              value={dateType}
-              onChange={(event) => setDateType(event.target.value)}
-            >
-              <option value="inquiry">问诊时间</option>
-              <option value="registration">登记时间</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>问诊状态</span>
-            <select
-              className="input"
-              value={inquiryState}
-              onChange={(event) => setInquiryState(event.target.value)}
-            >
-              <option value="1">已问诊</option>
-              <option value="0">未问诊</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>问诊医生</span>
-            <input className="input" value={settings.doctorName || "未登录"} readOnly />
-          </label>
+        <fieldset className="quality-filters" disabled={taskState !== "idle"}>
+          <select
+            className="input"
+            aria-label="快捷日期"
+            title="快捷日期"
+            value={preset?.[1] ?? ""}
+            onChange={(event) => {
+              const offset = Number(event.target.value);
+              const base = today();
+              setStartDate(addDays(base, offset));
+              setEndDate(offset === -1 ? addDays(base, -1) : base);
+            }}
+          >
+            <option value="" disabled>自定义</option>
+            {QUICK_DATES.map(([label, offset]) => <option key={offset} value={offset}>{label}</option>)}
+          </select>
+          <DateField label="开始日期" value={startDate} onChange={setStartDate} />
+          <span className="muted">至</span>
+          <DateField label="结束日期" value={endDate} onChange={setEndDate} />
+          <select className="input" aria-label="时间类型" title="时间类型"
+            value={dateType} onChange={(event) => setDateType(event.target.value)}>
+            <option value="inquiry">问诊时间</option>
+            <option value="registration">登记时间</option>
+          </select>
+          <select className="input" aria-label="问诊状态" title="问诊状态"
+            value={inquiryState} onChange={(event) => setInquiryState(event.target.value)}>
+            <option value="1">已问诊</option>
+            <option value="0">未问诊</option>
+          </select>
           <button
             type="button"
             className="btn btn-primary start-quality"
             disabled={taskState !== "idle"}
             onClick={start}
           >
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+              <path d="M2 1 11 6 2 11Z" />
+            </svg>
             开始质检
           </button>
-        </div>
-        <div className="quick-dates">
-          {QUICK_DATES.map(([label, offset]) => (
-            <button
-              key={label}
-              type="button"
-              className="btn btn-secondary compact"
-              onClick={() => {
-                const base = today();
-                setStartDate(addDays(base, offset));
-                setEndDate(offset === -1 ? addDays(base, -1) : base);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        </fieldset>
       </section>
 
-      <div className="stat-grid">
-        <StatCard label="检查人数" value={loaded} accent="var(--blue)" glyph="♟" />
-        <StatCard label="已通过" value={passed} accent="var(--success)" glyph="✓" />
-        <StatCard label="发现异常" value={issues.length} accent="var(--warning)" glyph="!" />
-        <StatCard label="请求失败" value={failures} accent="var(--danger)" glyph="×" />
-      </div>
-
-      <section className="card task-card">
+      <section className="card overview" aria-label="质检统计与进度">
+        <Metrics items={[
+          { label: "检查人数", value: loaded, tone: "blue" },
+          { label: "已通过", value: passed, tone: "success" },
+          { label: "发现异常", value: issues.length, tone: "warning" },
+          { label: "请求失败", value: failures, tone: "danger" },
+        ]} />
         <div className="task-summary">
-          <div>
-            <div className="task-label">当前任务</div>
-            <div className="task-day">{taskDay}</div>
+          <div className="task-day">
+            <span>当前任务</span>
+            <time dateTime={taskDay}>{taskDay}</time>
           </div>
           <div className="task-progress">
             <div className="progress-line">
-              <span>{progressDetail}</span>
+              <span title={progressDetail}>{taskState === "paused" ? "已暂停 · " : ""}{progressDetail}</span>
               <strong>{progressPercent}</strong>
             </div>
             <ProgressBar value={progress} />
@@ -525,7 +468,7 @@ export default function QualityPage() {
           <div className="task-actions">
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary compact"
               disabled={taskState !== "running" && taskState !== "paused"}
               onClick={togglePause}
             >
@@ -533,7 +476,7 @@ export default function QualityPage() {
             </button>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-danger compact"
               disabled={taskState !== "running" && taskState !== "paused" && taskState !== "repairing"}
               onClick={stop}
             >
@@ -546,7 +489,7 @@ export default function QualityPage() {
       <section className="card table-card">
         <div className="table-header">
           <h2>
-            异常明细 <span className="muted">全部 {issues.length}</span>
+            质检结果 <span className="muted">异常 {issues.length}</span>
           </h2>
           <button
             type="button"
@@ -556,16 +499,22 @@ export default function QualityPage() {
           >
             补传缺失签名
           </button>
-          <SearchBox
-            value={searchText}
-            onChange={setSearchText}
-            placeholder="搜索体检编号、姓名或问题描述"
-          />
+          <button type="button" className="btn btn-secondary compact" onClick={exportIssues}>
+            导出异常
+          </button>
+          <button className="btn btn-secondary compact" popoverTarget="quality-extra">更多 ▾</button>
+          <div id="quality-extra" popover="auto" className="extra-actions">
+            <button type="button" className="btn btn-secondary compact"
+              popoverTarget="quality-extra" popoverTargetAction="hide" onClick={exportSmoking}>
+              导出抽烟人员
+            </button>
+          </div>
         </div>
         <DataTable
-          rows={filteredIssues}
+          minWidth={800}
+          rows={issues}
           rowKey={(row, index) => `${row.regCode}-${row.description}-${index}`}
-          emptyText="暂无异常记录"
+          emptyText={loaded ? "暂无异常记录" : "选择日期后开始质检"}
           columns={[
             {
               title: "体检编号",
@@ -574,13 +523,13 @@ export default function QualityPage() {
             },
             { title: "姓名", width: "80px", render: (row) => row.name },
             { title: "体检类型", width: "100px", render: (row) => row.examType },
-            { title: "异常项目", width: "110px", render: (row) => row.category },
+            { title: "异常项目", width: "110px", render: (row) => <StatusTag text={row.category} /> },
             { title: "问题描述", render: (row) => row.description },
             { title: "检查日期", width: "100px", render: (row) => row.checkDate },
           ]}
         />
         <div className="table-footer">
-          共 {issues.length} 条异常，涉及 {affectedCount} 人
+          共 {issues.length} 条异常，涉及 {affectedCount} 人 · 请求失败 {failures} 次
         </div>
       </section>
     </div>

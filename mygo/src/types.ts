@@ -95,6 +95,7 @@ export interface HazardCheckRow {
 }
 
 export interface FlowCardRecordRow {
+  id: string;
   fileName: string;
   importedBy: string;
   importedAt: string;

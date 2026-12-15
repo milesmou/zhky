@@ -1,40 +1,36 @@
 import { useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { useApp } from "../appContext";
-import { CopyCode, DataTable, SearchBox, StatCard, PageActions } from "../components";
+import { FilePanel, ProgressBar, Metrics, StatusTag, useTaskIndicator, CopyCode, DataTable } from "../components";
 import { parseHazardWorkbook } from "../excel";
 import type { HazardCheckRow, HazardExcelRow } from "../types";
 import {
   distinctIgnoreCase,
   escapeTxt,
   formatDuration,
-  formatFileSize,
   formatNow,
-  matchesSearch,
 } from "../utils";
 
 export default function HazardPage() {
   const { settings, password, setUser, recordHistory, toast, notify, openSettings } = useApp();
-  const [filePath, setFilePath] = useState("");
   const [fileName, setFileName] = useState("尚未选择 Excel 文件");
   const [fileMeta, setFileMeta] = useState("支持 .xlsx 文件");
   const [rows, setRows] = useState<HazardExcelRow[]>([]);
   const [results, setResults] = useState<HazardCheckRow[]>([]);
   const [running, setRunning] = useState(false);
-  const [searchText, setSearchText] = useState("");
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [detail, setDetail] = useState("等待选择文件");
+  const stopped = useRef(false);
   const resultsRef = useRef<HazardCheckRow[]>([]);
 
-  const chooseExcel = async () => {
+  useTaskIndicator("hazard", running);
+  const chooseExcel = async (selected: string) => {
     try {
-      const selected = await api.openFileDialog({
-        title: "选择职业危害 Excel",
-        filters: [{ name: "Excel 工作簿", extensions: ["xlsx"] }],
-      });
-      if (!selected) return;
       const meta = await api.getFileMeta(selected);
       const bytes = await api.readBinaryFile(selected);
       const parsed = await parseHazardWorkbook(new Uint8Array(bytes));
-      setFilePath(selected);
+      setOnlyIssues(false);
+      setDetail("文件已就绪");
       setFileName(meta.name);
       setFileMeta(`共 ${parsed.length} 条数据 · 导入于 ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`);
       setRows(parsed);
@@ -56,6 +52,9 @@ export default function HazardPage() {
 
     const startedAt = Date.now();
     let status = "已完成";
+    stopped.current = false;
+    setOnlyIssues(false);
+    setDetail("正在核对");
     setRunning(true);
     resultsRef.current = [];
     setResults([]);
@@ -65,6 +64,7 @@ export default function HazardPage() {
       if (login) setUser(login);
 
       for (const row of rows) {
+        if (stopped.current) break;
         let result: HazardCheckRow;
         try {
           const person = await api.fetchPerson(row.体检编号);
@@ -113,6 +113,7 @@ export default function HazardPage() {
             result: "档案请求失败",
           };
         }
+        if (stopped.current) break;
         resultsRef.current = [...resultsRef.current, result];
         setResults(resultsRef.current);
       }
@@ -122,6 +123,8 @@ export default function HazardPage() {
       notify(errorText(error), "warning");
     } finally {
       const elapsed = Date.now() - startedAt;
+      if (stopped.current) status = "已停止";
+      setDetail(status);
       setRunning(false);
       await recordHistory({
         type: "职业危害核对",
@@ -166,44 +169,13 @@ export default function HazardPage() {
   };
 
   const passed = results.filter((row) => row.status === "通过").length;
+  const progress = rows.length ? results.length * 100 / rows.length : 0;
+  const visible = onlyIssues ? results.filter((row) => row.status !== "通过") : results;
   const missing = results.filter((row) => row.status === "缺少").length;
-  const filtered = results.filter((row) =>
-    matchesSearch(searchText, row.regCode, row.name, row.result),
-  );
 
   return (
     <div className="page">
-      <PageActions page="hazard">
-        <button type="button" className="btn btn-secondary compact" onClick={exportResults}>
-          导出结果
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary compact"
-          onClick={() =>
-            notify(
-              "职业危害核验功能说明\n\n" +
-                "1. 导入包含体检编号及应配置职业危害的 Excel 文件。\n" +
-                "2. 优先从“备注”列读取要求；备注为空时使用“职业危害”列，并自动识别多个危害名称。\n" +
-                "3. 通过体检编号获取系统中已登记的职业危害，与 Excel 要求逐项对比。\n" +
-                "4. 结果分为“通过”、“缺少”和“失败”，并明确列出系统中尚未登记的危害项。\n\n" +
-                "核验明细可导出为 TXT 结果文件。",
-            )
-          }
-        >
-          关于
-        </button>
-      </PageActions>
-
-      <section className="card file-card">
-        <div className="file-icon green">X</div>
-        <div className="file-info">
-          <div className="file-name">{fileName}</div>
-          <div className="file-meta">{fileMeta}</div>
-        </div>
-        <button type="button" className="btn btn-secondary" onClick={chooseExcel}>
-          选择 Excel
-        </button>
+      <FilePanel extension="xlsx" name={fileName} meta={fileMeta} busy={running} onSelect={chooseExcel}>
         <button
           type="button"
           className="btn btn-primary"
@@ -212,33 +184,48 @@ export default function HazardPage() {
         >
           开始核对
         </button>
-      </section>
+      </FilePanel>
 
-      <div className="stat-grid">
-        <StatCard label="导入人数" value={rows.length} accent="var(--ink)" glyph="▦" />
-        <StatCard label="已核对" value={results.length} accent="var(--blue)" glyph="◎" />
-        <StatCard label="核对通过" value={passed} accent="var(--success)" glyph="✓" />
-        <StatCard label="缺少危害" value={missing} accent="var(--warning)" glyph="!" />
-      </div>
+      <section className="card overview">
+        <Metrics items={[
+          { label: "导入人数", value: rows.length, tone: "blue" },
+          { label: "已核对", value: results.length, tone: "accent-ink" },
+          { label: "核对通过", value: passed, tone: "success" },
+          { label: "缺少危害", value: missing, tone: "warning" },
+          { label: "请求失败", value: results.length - passed - missing, tone: "danger" },
+        ]} />
+        <div className="task-summary">
+          <div className="task-progress">
+            <div className="progress-line">
+              <span>{detail} · {results.length} / {rows.length}</span>
+              <strong>{Math.round(progress)}%</strong>
+            </div>
+            <ProgressBar value={progress} />
+          </div>
+          <button className="btn btn-danger compact" disabled={!running || stopped.current}
+            onClick={() => { stopped.current = true; setDetail("停止中"); }}>停止</button>
+        </div>
+      </section>
 
       <section className="card table-card">
         <div className="table-header">
           <h2>
-            核对结果 <span className="muted">全部 {results.length} · 缺少危害 {missing}</span>
+            核对结果 <span className="muted">显示 {visible.length} / {results.length}</span>
           </h2>
-          <SearchBox
-            value={searchText}
-            onChange={setSearchText}
-            placeholder="搜索体检编号、姓名或危害"
-          />
+          <button className="btn btn-secondary compact" aria-pressed={onlyIssues} onClick={() => setOnlyIssues(!onlyIssues)}>
+            仅看异常
+          </button>
+          <button type="button" className="btn btn-secondary compact" onClick={exportResults}>
+            导出全部
+          </button>
         </div>
         <DataTable
-          rows={filtered}
+          rows={visible}
           rowKey={(row, index) => `${row.regCode}-${index}`}
-          emptyText="暂无核对结果"
+          emptyText={onlyIssues ? "没有符合条件的记录" : "选择 Excel 文件后开始核对"}
           minWidth={1020}
           columns={[
-            { title: "状态", width: "64px", render: (row) => row.status },
+            { title: "状态", width: "82px", render: (row) => <StatusTag text={row.status} /> },
             {
               title: "体检编号",
               width: "165px",
@@ -253,7 +240,7 @@ export default function HazardPage() {
           ]}
         />
         <div className="table-footer">
-          共 {results.length} 条记录，其中 {missing} 条需要处理
+          共 {results.length} 条记录，其中 {results.length - passed} 条需要处理
         </div>
       </section>
     </div>

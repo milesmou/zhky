@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater"
 
 	"zhky/internal/api"
 	"zhky/internal/models"
@@ -23,7 +22,8 @@ var UpdaterState = mygo.NewEvent[models.UpdaterStatus]("updater-state")
 
 // Backend exposes local storage, native desktop capabilities, remote APIs, and updater controls.
 type Backend struct {
-	client *api.Client
+	client  *api.Client
+	updates updateManager
 }
 
 // NewBackend creates a new Backend service instance.
@@ -234,39 +234,4 @@ func (b *Backend) ImportFlowCard(ctx context.Context, path string) (string, erro
 
 func (b *Backend) CancelFlowCardImport() {
 	b.client.CancelFlowCardImport()
-}
-
-// --- MyGo official updater controls ---
-
-func currentUpdaterStatus() models.UpdaterStatus {
-	lastCheck := ""
-	if t := updater.LastCheck(); !t.IsZero() {
-		lastCheck = t.Local().Format("2006-01-02 15:04:05")
-	}
-	return models.UpdaterStatus{
-		CurrentVersion:     mygo.App.Version(),
-		Enabled:            mygo.Updater.Enabled(),
-		AutomaticChecks:    updater.AutomaticChecks(),
-		AutomaticDownloads: updater.AutomaticDownloads(),
-		LastCheck:          lastCheck,
-		AvailableVersion:   updater.AvailableVersion(),
-	}
-}
-
-func (b *Backend) GetUpdaterStatus() models.UpdaterStatus {
-	return currentUpdaterStatus()
-}
-
-func (b *Backend) CheckForUpdates() {
-	updater.CheckForUpdates()
-}
-
-func (b *Backend) SetAutomaticUpdateChecks(enabled bool) models.UpdaterStatus {
-	updater.SetAutomaticChecks(enabled)
-	return currentUpdaterStatus()
-}
-
-func (b *Backend) SetAutomaticUpdateDownloads(enabled bool) models.UpdaterStatus {
-	updater.SetAutomaticDownloads(enabled)
-	return currentUpdaterStatus()
 }

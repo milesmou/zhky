@@ -11,6 +11,7 @@ export type PageId =
 export type ModalKind = "info" | "warning" | "success" | "question";
 
 export interface AppContextValue {
+  setTasks: React.Dispatch<React.SetStateAction<Partial<Record<PageId, boolean>>>>;
   settings: Settings;
   setSettings: (settings: Settings) => void;
   password: string;
@@ -26,8 +27,6 @@ export interface AppContextValue {
   notify: (message: string, kind?: ModalKind) => void;
   confirm: (message: string, kind?: ModalKind) => Promise<boolean>;
   openSettings: () => void;
-  activePage: PageId;
-  pageActionsHost: HTMLDivElement | null;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);
