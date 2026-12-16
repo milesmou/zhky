@@ -8,13 +8,19 @@ export function importOutcome(
   fileName: string,
   operator: string,
 ): Outcome | undefined {
-  if (!operator.trim()) return "待确认";
-  const matches = rows.filter((row) =>
-    row.id && !previous.has(row.id) && row.fileName === fileName &&
-    row.importedBy.trim() === operator.trim(),
+  const name = fileName.trim();
+  if (!name) return "待确认";
+  const candidates = rows.filter((row) =>
+    row.id && !previous.has(row.id) && row.fileName.trim() === name,
   );
-  if (matches.length > 1) return "待确认";
-  const log = matches[0]?.importLog.trim();
+  if (!candidates.length) return;
+
+  // 服务器显示的导入人可能与登录名不同，仅在多条新增记录同名时用于区分。
+  const matches = candidates.length === 1 ? candidates : candidates.filter((row) =>
+    operator.trim() && row.importedBy.trim() === operator.trim(),
+  );
+  if (matches.length !== 1) return "待确认";
+  const log = matches[0].importLog.trim();
   if (!log) return;
   if (/^导入成功[！!。]?$/.test(log)) return "成功";
   if (/^(?:导入失败|部分失败|导入异常|导入出错|失败[:：])/.test(log)) return "失败";
