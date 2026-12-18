@@ -175,7 +175,26 @@ export default function App() {
     current?.resolve?.(value);
   };
 
+  const sendTaskNotification = async (row: TaskHistoryRow) => {
+    const isImport = row.type === "流转卡数据导入";
+    if (row.status !== "已完成" && row.status !== "成功" &&
+        !(isImport && ["失败", "待确认"].includes(row.status))) return;
+
+    let message = row.type + row.status;
+    if (isImport && row.status === "成功") {
+      message = `流转卡上传成功，服务器已确认导入。用时 ${row.duration}。`;
+    } else if (row.status === "待确认") {
+      message = `${row.type}结果待确认，请查看导入记录`;
+    }
+    try {
+      await api.showNotification("数据质检中心", message);
+    } catch (error) {
+      await api.logDetails(`发送系统通知失败：${row.type}，${errorText(error)}`);
+    }
+  };
+
   const recordHistory = async (row: TaskHistoryRow) => {
+    void sendTaskNotification(row);
     const next = [row, ...historyRef.current].slice(0, 100);
     historyRef.current = next;
     setHistory(next);
@@ -183,14 +202,6 @@ export default function App() {
       await api.saveHistory(next);
     } catch (error) {
       await api.logError(`保存历史任务失败：${errorText(error)}`);
-    }
-    if (row.status === "已完成" || row.status === "成功" ||
-        (row.type === "流转卡数据导入" && ["失败", "待确认"].includes(row.status))) {
-      try {
-        await api.showNotification("数据质检中心", `${row.type}${row.status === "待确认" ? "结果待确认，请查看导入记录" : row.status}`);
-      } catch (error) {
-        await api.logDetails(`发送系统通知失败：${row.type}，${errorText(error)}`);
-      }
     }
   };
 
