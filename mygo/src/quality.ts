@@ -139,6 +139,14 @@ export function checkPerson(
     }
 
     const birthHistory = archive.childbearingHistory as Obj | null;
+    const childCount = birthHistory?.quantityOfChildren;
+    if (childCount != null) {
+      const count = parseIntStrict(childCount);
+      if (count == null || count < 0 || count >= 5) {
+        add(`子女数量不合理，应为 0 至 4 的整数，当前值为${text(childCount).trim() || "空白"}`);
+      }
+    }
+
     if (regTypeName === "健康体检" && Number(data.marriage ?? 0) === 1) {
       if (birthHistory == null || birthHistory.quantityOfChildren == null) {
         add("已婚必须填子女数量");
